@@ -367,125 +367,145 @@ function NeonPiece({
 }
 
 // ============================================================================
-// 4. ARCADE PIXEL (Crisp 16x16 Retro Sprites)
-// Legend: . = empty, # = outline, W = main fill, H = highlight, S = shadow
+// 4. ARCADE PIXEL (Crisp 18x18 Retro Sprites with Distinct Silhouettes)
+// Legend: . = empty, # = outline, W = main fill, H = highlight, S = shadow, A = accent
 // ============================================================================
 const PIXEL_SPRITES: Record<PieceSymbol, string[]> = {
+  // Tallest piece: bold cross on top, broad imperial crown & collar
   k: [
-    ".......##.......",
-    "......#HW#......",
-    "....###WW###....",
-    "....#HWWWW##....",
-    "......#WS#......",
-    "....###WW###....",
-    "...#HWW##WWS#...",
-    "..#HWW#WW#WWS#..",
-    "..#HWWWWWWWWS#..",
-    "...#HWWWWWWSS#..",
-    "....#HWWWWSS#...",
-    "....#HWWWWSS#...",
-    "...##########...",
-    "..#HWWWWWWWWSS#.",
-    ".##############.",
-    "................",
+    ".......####.......",
+    ".......#AA#.......",
+    ".....###AA###.....",
+    ".....#AAAAAA#.....",
+    ".....###AA###.....",
+    "...#####AA#####...",
+    "..#HWWWW##WWWWS#..",
+    ".#HWWWW#AA#WWWWS#.",
+    ".#HWWWWWWWWWWWSS#.",
+    "..#HWWWWWWWWWWSS#.",
+    "...#HWWWWWWWWSS#..",
+    "...##AAAAAAAA##...",
+    "...#HWWWWWWWWSS#..",
+    "..#HWWWWWWWWWWSS#.",
+    "..##############..",
+    ".#HWWWWWWWWWWWWSS#",
+    ".################.",
+    "..................",
   ],
+  // Wide 5-point jagged coronet with jewel tips & cinched hourglass waist
   q: [
-    ".......##.......",
-    "..##..#HW#..##..",
-    ".#HW#..##..#HW#.",
-    "..##.#HWW#..##..",
-    "..#H#HWWWW#S#...",
-    "..#HWW#WW#WS#...",
-    "...#HWWWWWWSS#..",
-    "...#HWWWWWWSS#..",
-    "....#HWWWWSS#...",
-    "....#HWWWWSS#...",
-    "....#HWWWWSS#...",
-    "...#HWWWWWWSS#..",
-    "...##########...",
-    "..#HWWWWWWWWSS#.",
-    ".##############.",
-    "................",
+    "........##........",
+    ".##....#AA#....##.",
+    "#AA#.##.##.##.#AA#",
+    ".###.#A#..#A#.###.",
+    ".#HW##HW##WS##WS#.",
+    "..#HWWWWWWWWWWWS#.",
+    "..#HWWW#AA#WWWSS#.",
+    "...#HWWWWWWWWSS#..",
+    "....#HWWWWWWSS#...",
+    "....##AAAAAA##....",
+    "....#HWWWWWWSS#...",
+    "...#HWWWWWWWWSS#..",
+    "...#HWWWWWWWWSS#..",
+    "..#HWWWWWWWWWWSS#.",
+    "..##############..",
+    ".#HWWWWWWWWWWWWSS#",
+    ".################.",
+    "..................",
   ],
+  // Flat-topped castle turret with deep battlements, straight walls & arrow-slit window
   r: [
-    "................",
-    "..###..##..###..",
-    "..#HW##HW##WS#..",
-    "..#HWWWWWWWWS#..",
-    "..#HWWWWWWWWS#..",
-    "...##########...",
-    "....#HWWWWSS#...",
-    "....#HWWWWSS#...",
-    "....#HWWWWSS#...",
-    "....#HWWWWSS#...",
-    "....#HWWWWSS#...",
-    "...#HWWWWWWSS#..",
-    "...##########...",
-    "..#HWWWWWWWWSS#.",
-    ".##############.",
-    "................",
+    "..................",
+    "..................",
+    "..####..##..####..",
+    "..#HW#..##..#WS#..",
+    "..#HW###HW###WS#..",
+    "..#HWWWWWWWWWWWS#.",
+    "..##############..",
+    "...#HWWWWWWWWSS#..",
+    "...#HWWW##WWWSS#..",
+    "...#HWWW##WWWSS#..",
+    "...#HWWW##WWWSS#..",
+    "...#HWWWWWWWWSS#..",
+    "...#HWWWWWWWWSS#..",
+    "..#HWWWWWWWWWWSS#.",
+    "..##############..",
+    ".#HWWWWWWWWWWWWSS#",
+    ".################.",
+    "..................",
   ],
+  // Slender pointed almond mitre with top finial & bold diagonal cleft
   b: [
-    ".......##.......",
-    "......#HW#......",
-    ".....##WW##.....",
-    "....#HWW#WS#....",
-    "...#HWW#WWWS#...",
-    "...#HWW#WWWS#...",
-    "...#HWWWWWWSS#..",
-    "....#HWWWWSS#...",
-    ".....#HWWSS#....",
-    "....#HWWWWSS#...",
-    "....#HWWWWSS#...",
-    "...#HWWWWWWSS#..",
-    "...##########...",
-    "..#HWWWWWWWWSS#.",
-    ".##############.",
-    "................",
+    "..................",
+    ".......####.......",
+    ".......#AA#.......",
+    "......######......",
+    ".....#HWWWW#......",
+    "....#HWWWW#A#.....",
+    "...#HWWWW#A#S#....",
+    "...#HWWW#A#WSS#...",
+    "...#HWWWWWWWWSS#..",
+    "....#HWWWWWWSS#...",
+    ".....##AAAA##.....",
+    ".....#HWWWWSS#....",
+    "....#HWWWWWWSS#...",
+    "...#HWWWWWWWWSS#..",
+    "...############...",
+    "..#HWWWWWWWWWWSS#.",
+    "..##############..",
+    "..................",
   ],
+  // Side-profile horse head with ear, jutting snout, eye, open jaw & accented mane
   n: [
-    "................",
-    "......###.......",
-    ".....#HWW##.....",
-    "....#HWWWWWS#...",
-    "...#HW#WWWWWS#..",
-    "..#HWWWWWWWWWS#.",
-    ".#HWWWWWWWWWWSS#",
-    ".#HWW###WWWWWS#.",
-    "..###..#HWWWWSS#",
-    "......#HWWWWSS#.",
-    ".....#HWWWWWS#..",
-    "....#HWWWWWWSS#.",
-    "...###########..",
-    "..#HWWWWWWWWSS#.",
-    ".##############.",
-    "................",
+    "..................",
+    ".......###........",
+    "......#HW###......",
+    ".....#HWWWW##.....",
+    "....#HWWWWWW##....",
+    "...#HW#WWWWWAS#...",
+    "..#HWWWWWWWWASS#..",
+    ".#HWWWWWWWWWWASS#.",
+    ".#H#WWWWWWWWWASS#.",
+    ".####.##HWWWWASS#.",
+    ".......#HWWWWASS#.",
+    "......#HWWWWWASS#.",
+    ".....#HWWWWWWWS#..",
+    "....#HWWWWWWWWSS#.",
+    "...#############..",
+    "..#HWWWWWWWWWWWSS#",
+    "..###############.",
+    "..................",
   ],
+  // Noticeably shorter & narrower compact pawn with simple round head
   p: [
-    "................",
-    "................",
-    "......####......",
-    ".....#HWWWS#....",
-    ".....#HWWWS#....",
-    ".....#HWWSS#....",
-    "......####......",
-    ".....#HWWSS#....",
-    ".....#HWWSS#....",
-    "....#HWWWWSS#...",
-    "....#HWWWWSS#...",
-    "...#HWWWWWWSS#..",
-    "...##########...",
-    "..#HWWWWWWWWSS#.",
-    ".##############.",
-    "................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "......######......",
+    ".....#HWWWW#......",
+    ".....#HWWWWS#.....",
+    ".....#HWWWSS#.....",
+    "......######......",
+    "......#HWWSS#.....",
+    ".....#HWWWWSS#....",
+    ".....#HWWWWSS#....",
+    "....#HWWWWWWSS#...",
+    "....##########....",
+    "...#HWWWWWWWWSS#..",
+    "...############...",
+    "..................",
   ],
 };
+
+type PixelToken = "#" | "W" | "H" | "S" | "A";
 
 interface PixelRun {
   x: number;
   y: number;
   w: number;
-  ch: "#" | "W" | "H" | "S";
+  ch: PixelToken;
 }
 
 // Precompute horizontal runs once at module load for tiny SVG DOM trees
@@ -510,7 +530,7 @@ const PIXEL_RUNS: Record<PieceSymbol, PixelRun[]> = (
           x,
           y,
           w: end - x,
-          ch: ch as "#" | "W" | "H" | "S",
+          ch: ch as PixelToken,
         });
         x = end;
       }
@@ -521,18 +541,20 @@ const PIXEL_RUNS: Record<PieceSymbol, PixelRun[]> = (
   {} as Record<PieceSymbol, PixelRun[]>
 );
 
-const PIXEL_PALETTES = {
+const PIXEL_PALETTES: Record<Color, Record<PixelToken, string>> = {
   w: {
-    "#": "#181425",
-    W: "#f5f1e6",
+    "#": "#161321",
+    W: "#faf6ec",
     H: "#ffffff",
-    S: "#c5bfd4",
+    S: "#c5bdd4",
+    A: "#f59e0b",
   },
   b: {
-    "#": "#09080f",
-    W: "#3b3954",
-    H: "#7a77a3",
-    S: "#222034",
+    "#": "#090810",
+    W: "#33364f",
+    H: "#8f9ac2",
+    S: "#1d1f33",
+    A: "#cbd5e1",
   },
 };
 
@@ -550,7 +572,7 @@ function PixelPiece({
 
   return (
     <svg
-      viewBox="0 0 16 16"
+      viewBox="0 0 18 18"
       shapeRendering="crispEdges"
       className={className}
       aria-hidden="true"
