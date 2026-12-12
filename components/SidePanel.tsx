@@ -10,6 +10,7 @@ import {
   Copy,
   Flag,
   Handshake,
+  History,
   Lightbulb,
   Palette,
   Plus,
@@ -34,7 +35,10 @@ interface SidePanelProps {
   isGameOver: boolean;
   isThinking: boolean;
   isPvP: boolean;
+  isTimed: boolean;
+  isOnline: boolean;
   autoFlip: boolean;
+  undoResetsTime: boolean;
   onSelectTheme: (id: ThemeId) => void;
   onSelectPieceSet: (id: PieceSetId) => void;
   onNewGame: () => void;
@@ -44,6 +48,7 @@ interface SidePanelProps {
   onResign: () => void;
   onDraw: () => void;
   onToggleAutoFlip: () => void;
+  onToggleUndoResetsTime: () => void;
   onGoToPly: (ply: number) => void;
   onCopyFen: () => void;
   onCopyPgn: () => void;
@@ -61,7 +66,10 @@ export function SidePanel({
   isGameOver,
   isThinking,
   isPvP,
+  isTimed,
+  isOnline,
   autoFlip,
+  undoResetsTime,
   onSelectTheme,
   onSelectPieceSet,
   onNewGame,
@@ -71,6 +79,7 @@ export function SidePanel({
   onResign,
   onDraw,
   onToggleAutoFlip,
+  onToggleUndoResetsTime,
   onGoToPly,
   onCopyFen,
   onCopyPgn,
@@ -229,26 +238,61 @@ export function SidePanel({
           </button>
         </div>
 
-        {/* Auto-flip quick pill in Pass & Play mode */}
-        {isPvP && (
-          <button
-            type="button"
-            onClick={onToggleAutoFlip}
-            className="mt-2 w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer"
-            style={{
-              backgroundColor: autoFlip
-                ? theme.accentSoft
-                : theme.surfaceElevated,
-              color: autoFlip ? theme.accent : theme.textSecondary,
-              border: `1px solid ${autoFlip ? theme.borderStrong : theme.border}`,
-            }}
+        {/* Quick setting toggles: Auto-flip (PvP) and Undo restores clock (Timed local games) */}
+        {(isPvP || (isTimed && !isOnline)) && (
+          <div
+            className={`mt-2 grid gap-1.5 ${
+              isPvP && isTimed && !isOnline ? "grid-cols-2" : "grid-cols-1"
+            }`}
           >
-            <span className="flex items-center gap-1.5">
-              <Repeat className="w-3.5 h-3.5" />
-              Auto-flip board on turn
-            </span>
-            <span className="font-semibold">{autoFlip ? "ON" : "OFF"}</span>
-          </button>
+            {isPvP && (
+              <button
+                type="button"
+                onClick={onToggleAutoFlip}
+                className="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: autoFlip
+                    ? theme.accentSoft
+                    : theme.surfaceElevated,
+                  color: autoFlip ? theme.accent : theme.textSecondary,
+                  border: `1px solid ${autoFlip ? theme.borderStrong : theme.border}`,
+                }}
+                title="Automatically lift and turn the board after each turn"
+              >
+                <span className="flex items-center gap-1.5 truncate">
+                  <Repeat className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Auto-flip</span>
+                </span>
+                <span className="font-bold ml-1">
+                  {autoFlip ? "ON" : "OFF"}
+                </span>
+              </button>
+            )}
+
+            {isTimed && !isOnline && (
+              <button
+                type="button"
+                onClick={onToggleUndoResetsTime}
+                className="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: undoResetsTime
+                    ? theme.accentSoft
+                    : theme.surfaceElevated,
+                  color: undoResetsTime ? theme.accent : theme.textSecondary,
+                  border: `1px solid ${undoResetsTime ? theme.borderStrong : theme.border}`,
+                }}
+                title="Rewind clock time back to the previous turn when undoing"
+              >
+                <span className="flex items-center gap-1.5 truncate">
+                  <History className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Undo clock</span>
+                </span>
+                <span className="font-bold ml-1">
+                  {undoResetsTime ? "ON" : "OFF"}
+                </span>
+              </button>
+            )}
+          </div>
         )}
       </div>
 

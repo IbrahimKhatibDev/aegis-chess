@@ -162,6 +162,7 @@ export interface StoredPreferences {
   soundEnabled: boolean;
   showCoordinates: boolean;
   autoFlip: boolean;
+  undoResetsTime: boolean;
 }
 
 export function getTimeControl(id: TimeControlId): TimeControl {

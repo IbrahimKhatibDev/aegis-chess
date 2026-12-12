@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import {
   Bot,
   Clock,
+  History,
   Link2,
   Play,
   Repeat,
@@ -31,12 +32,14 @@ interface NewGameModalProps {
   initialDifficulty: AIDifficulty;
   initialTimeControl: TimeControlId;
   initialAutoFlip: boolean;
+  initialUndoResetsTime: boolean;
   onStart: (options: {
     mode: Exclude<GameMode, "online">;
     sideChoice: SideChoice;
     difficulty: AIDifficulty;
     timeControlId: TimeControlId;
     autoFlip: boolean;
+    undoResetsTime: boolean;
   }) => void;
   onOpenFriendInvite: () => void;
   onClose: () => void;
@@ -52,6 +55,7 @@ export function NewGameModal({
   initialDifficulty,
   initialTimeControl,
   initialAutoFlip,
+  initialUndoResetsTime,
   onStart,
   onOpenFriendInvite,
   onClose,
@@ -64,6 +68,9 @@ export function NewGameModal({
   const [timeControlId, setTimeControlId] =
     useState<TimeControlId>(initialTimeControl);
   const [autoFlip, setAutoFlip] = useState<boolean>(initialAutoFlip);
+  const [undoResetsTime, setUndoResetsTime] = useState<boolean>(
+    initialUndoResetsTime
+  );
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -384,6 +391,49 @@ export function NewGameModal({
               );
             })}
           </div>
+          {/* Undo resets time toggle (when timed) */}
+          {timeControlId !== "untimed" && (
+            <button
+              type="button"
+              onClick={() => setUndoResetsTime((v) => !v)}
+              className="mt-2 w-full flex items-center justify-between px-3 py-2 rounded-xl transition-all cursor-pointer"
+              style={{
+                backgroundColor: undoResetsTime
+                  ? theme.accentSoft
+                  : theme.surfaceElevated,
+                border: `1.5px solid ${undoResetsTime ? theme.accent : theme.border}`,
+              }}
+            >
+              <div className="flex items-center gap-2 text-left">
+                <History
+                  className="w-4 h-4 shrink-0"
+                  style={{
+                    color: undoResetsTime ? theme.accent : theme.textSecondary,
+                  }}
+                />
+                <div>
+                  <div className="text-xs font-bold">Undo restores clock</div>
+                  <div
+                    className="text-[10px]"
+                    style={{ color: theme.textMuted }}
+                  >
+                    Rewinds remaining time when undoing moves
+                  </div>
+                </div>
+              </div>
+              <span
+                className="text-[11px] font-bold px-2 py-0.5 rounded-md"
+                style={{
+                  backgroundColor: undoResetsTime
+                    ? theme.accent
+                    : theme.surfaceBg,
+                  color: undoResetsTime ? theme.accentText : theme.textMuted,
+                }}
+              >
+                {undoResetsTime ? "ON" : "OFF"}
+              </span>
+            </button>
+          )}
         </div>
 
         {/* Start CTA */}
@@ -396,6 +446,7 @@ export function NewGameModal({
               difficulty,
               timeControlId,
               autoFlip,
+              undoResetsTime,
             })
           }
           className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold shadow-lg transition-all hover:brightness-110 active:scale-[0.99] cursor-pointer"

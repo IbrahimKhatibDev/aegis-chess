@@ -92,6 +92,7 @@ const DEFAULT_PREFS: StoredPreferences = {
   soundEnabled: true,
   showCoordinates: true,
   autoFlip: false,
+  undoResetsTime: true,
 };
 
 // Hydration-safe localStorage external store (cached snapshot reference)
@@ -142,6 +143,10 @@ function getPrefsSnapshot(): StoredPreferences {
         typeof parsed.autoFlip === "boolean"
           ? parsed.autoFlip
           : DEFAULT_PREFS.autoFlip,
+      undoResetsTime:
+        typeof parsed.undoResetsTime === "boolean"
+          ? parsed.undoResetsTime
+          : DEFAULT_PREFS.undoResetsTime,
     };
     return cachedParsedPrefs;
   } catch {
@@ -237,8 +242,14 @@ export function ChessApp() {
     getPrefsSnapshot,
     getPrefsServerSnapshot
   );
-  const { themeId, pieceSetId, soundEnabled, showCoordinates, autoFlip } =
-    prefs;
+  const {
+    themeId,
+    pieceSetId,
+    soundEnabled,
+    showCoordinates,
+    autoFlip,
+    undoResetsTime,
+  } = prefs;
 
   // Game setup & orientation
   const [config, setConfig] = useState<GameConfig>({
@@ -309,6 +320,9 @@ export function ChessApp() {
   useEffect(() => {
     clocksRef.current = clocks;
   }, [clocks]);
+  const clockHistoryRef = useRef<{ w: number; b: number }[]>([
+    { w: timeControl.initialMs, b: timeControl.initialMs },
+  ]);
 
   const lastClockStampRef = useRef<number | null>(null);
   const lastLowSecondRef = useRef<{ w: number; b: number }>({ w: 10, b: 10 });
@@ -341,6 +355,13 @@ export function ChessApp() {
   );
   const toggleAutoFlip = useCallback(
     () => updateStoredPrefs({ autoFlip: !getPrefsSnapshot().autoFlip }),
+    []
+  );
+  const toggleUndoResetsTime = useCallback(
+    () =>
+      updateStoredPrefs({
+        undoResetsTime: !getPrefsSnapshot().undoResetsTime,
+      }),
     []
   );
 
@@ -535,6 +556,10 @@ export function ChessApp() {
         clocksRef.current = nextClocks;
         setClocks(nextClocks);
       }
+      clockHistoryRef.current = [
+        ...clockHistoryRef.current,
+        { w: nextClocks.w, b: nextClocks.b },
+      ];
 
       // Broadcast local move to connected friend in online mode
       if (currConfig.mode === "online" && !isRemote) {
@@ -653,6 +678,7 @@ export function ChessApp() {
         window.clearTimeout(autoFlipTimerRef.current);
       }
       clocksRef.current = nextClocks;
+      clockHistoryRef.current = [{ w: nextClocks.w, b: nextClocks.b }];
       setClocks(nextClocks);
       lastClockStampRef.current = null;
       lastLowSecondRef.current = { w: 10, b: 10 };
@@ -1074,6 +1100,7 @@ export function ChessApp() {
       difficulty: AIDifficulty;
       timeControlId: TimeControlId;
       autoFlip: boolean;
+      undoResetsTime: boolean;
     }) => {
       teardownOnlineSession();
 
@@ -1088,7 +1115,10 @@ export function ChessApp() {
 
       const tc = getTimeControl(options.timeControlId);
 
-      updateStoredPrefs({ autoFlip: options.autoFlip });
+      updateStoredPrefs({
+        autoFlip: options.autoFlip,
+        undoResetsTime: options.undoResetsTime,
+      });
       chessRef.current = new Chess();
       setConfig({
         mode: options.mode,
@@ -1116,6 +1146,7 @@ export function ChessApp() {
       setShowNewGameModal(false);
       const nextClocks = { w: tc.initialMs, b: tc.initialMs };
       clocksRef.current = nextClocks;
+      clockHistoryRef.current = [{ w: nextClocks.w, b: nextClocks.b }];
       setClocks(nextClocks);
       lastClockStampRef.current = null;
       lastLowSecondRef.current = { w: 10, b: 10 };
@@ -1157,12 +1188,14 @@ export function ChessApp() {
       difficulty: config.difficulty,
       timeControlId: config.timeControlId,
       autoFlip,
+      undoResetsTime,
     });
   }, [
     config,
     onlineStatus,
     rematchState,
     autoFlip,
+    undoResetsTime,
     applyOnlineMatchStart,
     startNewGame,
     showToast,
@@ -1201,6 +1234,24 @@ export function ChessApp() {
     if (undone === 0) return;
 
     const nextFen = chess.fen();
+    const nextPly = Math.max(0, moves.length - undone);
+    clockHistoryRef.current = clockHistoryRef.current.slice(0, nextPly + 1);
+
+    if (undoResetsTime && timeControl.initialMs > 0) {
+      const restored = clockHistoryRef.current[nextPly] ?? {
+        w: timeControl.initialMs,
+        b: timeControl.initialMs,
+      };
+      const snapshot = { w: restored.w, b: restored.b };
+      clocksRef.current = snapshot;
+      setClocks(snapshot);
+      lastClockStampRef.current = performance.now();
+      lastLowSecondRef.current = {
+        w: Math.min(10, Math.ceil(snapshot.w / 1000)),
+        b: Math.min(10, Math.ceil(snapshot.b / 1000)),
+      };
+    }
+
     setLiveFen(nextFen);
     setMoves((prev) => {
       const next = prev.slice(0, prev.length - undone);
@@ -1225,7 +1276,15 @@ export function ChessApp() {
       });
     }
     soundEngine.playMove();
-  }, [canUndo, config.mode, config.humanColor, autoFlip, moves.length]);
+  }, [
+    canUndo,
+    config.mode,
+    config.humanColor,
+    autoFlip,
+    undoResetsTime,
+    timeControl.initialMs,
+    moves.length,
+  ]);
 
   const handleFlip = useCallback(() => {
     if (autoFlipTimerRef.current) {
@@ -1834,7 +1893,10 @@ export function ChessApp() {
               isGameOver={Boolean(gameOver)}
               isThinking={isAIThinking}
               isPvP={config.mode === "pvp"}
+              isTimed={timeControl.initialMs > 0}
+              isOnline={config.mode === "online"}
               autoFlip={autoFlip}
+              undoResetsTime={undoResetsTime}
               onSelectTheme={setThemeId}
               onSelectPieceSet={setPieceSetId}
               onNewGame={() => setShowNewGameModal(true)}
@@ -1844,6 +1906,7 @@ export function ChessApp() {
               onResign={handleResign}
               onDraw={handleDraw}
               onToggleAutoFlip={toggleAutoFlip}
+              onToggleUndoResetsTime={toggleUndoResetsTime}
               onGoToPly={handleGoToPly}
               onCopyFen={handleCopyFen}
               onCopyPgn={handleCopyPgn}
@@ -1872,6 +1935,7 @@ export function ChessApp() {
           initialDifficulty={config.difficulty}
           initialTimeControl={config.timeControlId}
           initialAutoFlip={autoFlip}
+          initialUndoResetsTime={undoResetsTime}
           onStart={startNewGame}
           onOpenFriendInvite={() => {
             setShowNewGameModal(false);
