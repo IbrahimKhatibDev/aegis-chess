@@ -20,8 +20,6 @@ import {
   Grid3x3,
   Handshake,
   Link2,
-  Pause,
-  Play,
   Settings2,
   Sparkles,
   Volume2,
@@ -1629,38 +1627,6 @@ export function ChessApp() {
             </span>
           )}
 
-          {/* Timed-Game Pause / Resume Button */}
-          {timeControl.initialMs > 0 && !gameOver && (
-            <button
-              type="button"
-              onClick={handleTogglePause}
-              disabled={!canPause}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-              style={{
-                backgroundColor: isPaused
-                  ? theme.accent
-                  : theme.surfaceElevated,
-                color: isPaused ? theme.accentText : theme.textPrimary,
-                border: `1px solid ${isPaused ? theme.accent : theme.borderStrong}`,
-              }}
-              title={
-                isPaused
-                  ? "Resume timed match (P)"
-                  : "Pause clocks & hide board (P)"
-              }
-              aria-pressed={isPaused}
-            >
-              {isPaused ? (
-                <Play className="w-3.5 h-3.5 fill-current" />
-              ) : (
-                <Pause className="w-3.5 h-3.5" style={{ color: theme.accent }} />
-              )}
-              <span className="hidden sm:inline">
-                {isPaused ? "Resume" : "Pause"}
-              </span>
-            </button>
-          )}
-
           {/* Play Friend Invite Button */}
           <button
             type="button"
@@ -1889,6 +1855,8 @@ export function ChessApp() {
               viewPly={viewPly}
               canUndo={canUndo}
               canHint={canHint}
+              canPause={canPause}
+              isPaused={isPaused}
               isHintActive={Boolean(hintMove && !isReviewing)}
               isGameOver={Boolean(gameOver)}
               isThinking={isAIThinking}
@@ -1903,6 +1871,7 @@ export function ChessApp() {
               onUndo={handleUndo}
               onFlip={handleFlip}
               onHint={handleHint}
+              onTogglePause={handleTogglePause}
               onResign={handleResign}
               onDraw={handleDraw}
               onToggleAutoFlip={toggleAutoFlip}

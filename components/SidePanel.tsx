@@ -13,6 +13,8 @@ import {
   History,
   Lightbulb,
   Palette,
+  Pause,
+  Play,
   Plus,
   Repeat,
   RotateCw,
@@ -31,6 +33,8 @@ interface SidePanelProps {
   viewPly: number; // 0 = initial, moves.length = live
   canUndo: boolean;
   canHint: boolean;
+  canPause: boolean;
+  isPaused: boolean;
   isHintActive: boolean;
   isGameOver: boolean;
   isThinking: boolean;
@@ -45,6 +49,7 @@ interface SidePanelProps {
   onUndo: () => void;
   onFlip: () => void;
   onHint: () => void;
+  onTogglePause: () => void;
   onResign: () => void;
   onDraw: () => void;
   onToggleAutoFlip: () => void;
@@ -62,6 +67,8 @@ export function SidePanel({
   viewPly,
   canUndo,
   canHint,
+  canPause,
+  isPaused,
   isHintActive,
   isGameOver,
   isThinking,
@@ -76,6 +83,7 @@ export function SidePanel({
   onUndo,
   onFlip,
   onHint,
+  onTogglePause,
   onResign,
   onDraw,
   onToggleAutoFlip,
@@ -138,104 +146,137 @@ export function SidePanel({
           border: `1px solid ${theme.border}`,
         }}
       >
-        <div className="grid grid-cols-3 gap-1.5">
-          <button
-            type="button"
-            onClick={onNewGame}
-            className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition-all hover:brightness-110 active:scale-[0.98] cursor-pointer"
-            style={{
-              backgroundColor: theme.accent,
-              color: theme.accentText,
-            }}
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>New</span>
-          </button>
+        <div className="flex gap-1.5">
+          <div className="grid grid-cols-3 gap-1.5 flex-1 min-w-0">
+            <button
+              type="button"
+              onClick={onNewGame}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition-all hover:brightness-110 active:scale-[0.98] cursor-pointer"
+              style={{
+                backgroundColor: theme.accent,
+                color: theme.accentText,
+              }}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onUndo}
-            disabled={!canUndo}
-            className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-            style={{
-              backgroundColor: theme.surfaceElevated,
-              color: theme.textPrimary,
-              border: `1px solid ${theme.border}`,
-            }}
-            title="Undo move (Ctrl+Z)"
-          >
-            <Undo2 className="w-3.5 h-3.5" />
-            <span>Undo</span>
-          </button>
+            <button
+              type="button"
+              onClick={onUndo}
+              disabled={!canUndo}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              style={{
+                backgroundColor: theme.surfaceElevated,
+                color: theme.textPrimary,
+                border: `1px solid ${theme.border}`,
+              }}
+              title="Undo move (Ctrl+Z)"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              <span>Undo</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onFlip}
-            className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer"
-            style={{
-              backgroundColor: theme.surfaceElevated,
-              color: theme.textPrimary,
-              border: `1px solid ${theme.border}`,
-            }}
-            title="Flip board (F)"
-          >
-            <RotateCw className="w-3.5 h-3.5" />
-            <span>Flip</span>
-          </button>
+            <button
+              type="button"
+              onClick={onFlip}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer"
+              style={{
+                backgroundColor: theme.surfaceElevated,
+                color: theme.textPrimary,
+                border: `1px solid ${theme.border}`,
+              }}
+              title="Flip board (F)"
+            >
+              <RotateCw className="w-3.5 h-3.5" />
+              <span>Flip</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onHint}
-            disabled={(!canHint && !isHintActive) || isThinking}
-            aria-pressed={isHintActive}
-            className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-            style={{
-              backgroundColor: isHintActive
-                ? theme.accentSoft
-                : theme.surfaceElevated,
-              color: isHintActive ? theme.accent : theme.textPrimary,
-              border: `1px solid ${isHintActive ? theme.accent : theme.border}`,
-            }}
-            title={isHintActive ? "Hide hint (H / Esc)" : "Show AI move hint (H)"}
-          >
-            <Lightbulb
-              className="w-3.5 h-3.5"
-              style={{ color: theme.accent }}
-            />
-            <span>Hint</span>
-          </button>
+            <button
+              type="button"
+              onClick={onHint}
+              disabled={(!canHint && !isHintActive) || isThinking}
+              aria-pressed={isHintActive}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              style={{
+                backgroundColor: isHintActive
+                  ? theme.accentSoft
+                  : theme.surfaceElevated,
+                color: isHintActive ? theme.accent : theme.textPrimary,
+                border: `1px solid ${isHintActive ? theme.accent : theme.border}`,
+              }}
+              title={
+                isHintActive ? "Hide hint (H / Esc)" : "Show AI move hint (H)"
+              }
+            >
+              <Lightbulb
+                className="w-3.5 h-3.5"
+                style={{ color: theme.accent }}
+              />
+              <span>Hint</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onDraw}
-            disabled={isGameOver || moves.length === 0}
-            className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-            style={{
-              backgroundColor: theme.surfaceElevated,
-              color: theme.textPrimary,
-              border: `1px solid ${theme.border}`,
-            }}
-            title="Offer / agree to a draw"
-          >
-            <Handshake className="w-3.5 h-3.5" />
-            <span>Draw</span>
-          </button>
+            <button
+              type="button"
+              onClick={onDraw}
+              disabled={isGameOver || moves.length === 0}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              style={{
+                backgroundColor: theme.surfaceElevated,
+                color: theme.textPrimary,
+                border: `1px solid ${theme.border}`,
+              }}
+              title="Offer / agree to a draw"
+            >
+              <Handshake className="w-3.5 h-3.5" />
+              <span>Draw</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onResign}
-            disabled={isGameOver || moves.length === 0}
-            className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-            style={{
-              backgroundColor: theme.dangerSoft,
-              color: theme.danger,
-              border: `1px solid ${theme.border}`,
-            }}
-            title="Resign current game"
-          >
-            <Flag className="w-3.5 h-3.5" />
-            <span>Resign</span>
-          </button>
+            <button
+              type="button"
+              onClick={onResign}
+              disabled={isGameOver || moves.length === 0}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              style={{
+                backgroundColor: theme.dangerSoft,
+                color: theme.danger,
+                border: `1px solid ${theme.border}`,
+              }}
+              title="Resign current game"
+            >
+              <Flag className="w-3.5 h-3.5" />
+              <span>Resign</span>
+            </button>
+          </div>
+
+          {isTimed && (
+            <button
+              type="button"
+              onClick={onTogglePause}
+              disabled={!canPause}
+              aria-label={isPaused ? "Resume timed match" : "Pause timed match"}
+              aria-pressed={isPaused}
+              title={
+                isPaused
+                  ? "Resume timed match (P)"
+                  : "Pause clocks & hide board (P)"
+              }
+              className="w-10 shrink-0 flex items-center justify-center rounded-lg transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              style={{
+                backgroundColor: isPaused
+                  ? theme.accent
+                  : theme.surfaceElevated,
+                color: isPaused ? theme.accentText : theme.accent,
+                border: `1px solid ${isPaused ? theme.accent : theme.borderStrong}`,
+              }}
+            >
+              {isPaused ? (
+                <Play className="w-4 h-4 fill-current" />
+              ) : (
+                <Pause className="w-4 h-4" />
+              )}
+            </button>
+          )}
         </div>
 
         {/* Quick setting toggles: Auto-flip (PvP) and Undo restores clock (Timed local games) */}
