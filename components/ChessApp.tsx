@@ -608,7 +608,7 @@ export function ChessApp() {
         if (autoFlipTimerRef.current) {
           window.clearTimeout(autoFlipTimerRef.current);
         }
-        // Let the piece finish sliding before lifting and turning the board
+        // Natural beat after the piece lands before lifting and turning the board
         autoFlipTimerRef.current = window.setTimeout(() => {
           setOrientation((prev) => {
             if (prev !== nextTurn) {
@@ -616,7 +616,7 @@ export function ChessApp() {
             }
             return nextTurn;
           });
-        }, 230);
+        }, 340);
       }
 
       playMoveAudio(executed, overState);
