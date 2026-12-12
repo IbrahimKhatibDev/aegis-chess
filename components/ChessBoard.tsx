@@ -948,7 +948,7 @@ export function ChessBoard({
       className="relative w-full aspect-square select-none"
       onContextMenu={(e) => e.preventDefault()}
     >
-      {/* Outer sculpted board frame (lifts & turns smoothly in 3D on flip) */}
+      {/* Outer lift wrapper + inner rotor (separated lift & rotation for silky 60fps) */}
       <div
         ref={frameRef}
         onAnimationEnd={(e) => {
@@ -956,13 +956,16 @@ export function ChessBoard({
             frameRef.current?.classList.remove("chess-board-turning");
           }
         }}
-        className="relative w-full h-full rounded-2xl p-2 sm:p-2.5 transition-shadow duration-300"
-        style={{
-          background: theme.boardFrame,
-          border: `1.5px solid ${theme.boardFrameBorder}`,
-          boxShadow: theme.boardShadow,
-        }}
+        className="relative w-full h-full"
       >
+        <div
+          className="chess-board-rotor relative w-full h-full rounded-2xl p-2 sm:p-2.5 transition-shadow duration-300"
+          style={{
+            background: theme.boardFrame,
+            border: `1.5px solid ${theme.boardFrameBorder}`,
+            boxShadow: theme.boardShadow,
+          }}
+        >
         {/* Inner 8x8 grid */}
         <div
           ref={boardRef}
@@ -1112,7 +1115,7 @@ export function ChessBoard({
                 {/* Embedded Coordinates */}
                 {showCoordinates && rankLabel && (
                   <span
-                    className="pointer-events-none absolute top-[4%] left-[6%] text-[9px] sm:text-[11px] font-bold leading-none opacity-85"
+                    className="chess-coord-label pointer-events-none absolute top-[4%] left-[6%] text-[9px] sm:text-[11px] font-bold leading-none opacity-85"
                     style={{ color: coordColor }}
                   >
                     {rankLabel}
@@ -1120,7 +1123,7 @@ export function ChessBoard({
                 )}
                 {showCoordinates && fileLabel && (
                   <span
-                    className="pointer-events-none absolute bottom-[4%] right-[6%] text-[9px] sm:text-[11px] font-bold leading-none opacity-85"
+                    className="chess-coord-label pointer-events-none absolute bottom-[4%] right-[6%] text-[9px] sm:text-[11px] font-bold leading-none opacity-85"
                     style={{ color: coordColor }}
                   >
                     {fileLabel}
@@ -1135,7 +1138,7 @@ export function ChessBoard({
                         ? `${square}-${piece.color}${piece.type}-${slideOffset.id}`
                         : `${square}-${piece.color}${piece.type}`
                     }
-                    className={`chess-piece-upright pointer-events-none relative z-10 w-[86%] h-[86%] flex items-center justify-center transition-opacity duration-100 ${
+                    className={`pointer-events-none relative z-10 w-[86%] h-[86%] flex items-center justify-center transition-opacity duration-100 ${
                       shouldSlide ? "chess-piece-slide" : ""
                     }`}
                     style={
@@ -1150,12 +1153,14 @@ export function ChessBoard({
                       } as React.CSSProperties
                     }
                   >
-                    <PieceIcon
-                      type={piece.type}
-                      color={piece.color}
-                      pieceSet={pieceSet}
-                      className="w-full h-full drop-shadow-[0_2px_3px_rgba(0,0,0,0.32)]"
-                    />
+                    <div className="chess-piece-upright w-full h-full flex items-center justify-center">
+                      <PieceIcon
+                        type={piece.type}
+                        color={piece.color}
+                        pieceSet={pieceSet}
+                        className="w-full h-full drop-shadow-[0_2px_3px_rgba(0,0,0,0.32)]"
+                      />
+                    </div>
                   </div>
                 )}
               </button>
@@ -1316,6 +1321,7 @@ export function ChessBoard({
               </div>
             </div>
           )}
+        </div>
         </div>
       </div>
 
