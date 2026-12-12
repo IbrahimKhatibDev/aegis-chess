@@ -11,6 +11,8 @@ export type OnlineMessage =
       type: "sync_start";
       hostColor: Color;
       timeControlId: TimeControlId;
+      allowUndo: boolean;
+      undoResetsTime: boolean;
       fen: string;
       moves: MoveRecord[];
       clocks: { w: number; b: number };
@@ -22,6 +24,11 @@ export type OnlineMessage =
       promotion?: Exclude<PieceSymbol, "p" | "k">;
       clocks: { w: number; b: number };
     }
+  | {
+      type: "undo";
+      plies: number;
+      clocks?: { w: number; b: number };
+    }
   | { type: "resign"; color: Color }
   | { type: "draw_offer"; from: Color }
   | { type: "draw_response"; accepted: boolean }
@@ -30,6 +37,8 @@ export type OnlineMessage =
       type: "rematch_start";
       hostColor: Color;
       timeControlId: TimeControlId;
+      allowUndo: boolean;
+      undoResetsTime: boolean;
     }
   | {
       type: "pause_toggle";
@@ -91,6 +100,7 @@ export function isOnlineMessage(data: unknown): data is OnlineMessage {
     candidate.type === "hello" ||
     candidate.type === "sync_start" ||
     candidate.type === "move" ||
+    candidate.type === "undo" ||
     candidate.type === "resign" ||
     candidate.type === "draw_offer" ||
     candidate.type === "draw_response" ||

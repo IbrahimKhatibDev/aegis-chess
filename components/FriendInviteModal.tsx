@@ -6,11 +6,13 @@ import {
   Check,
   Clock,
   Copy,
+  History,
   Link2,
   Loader2,
   LogIn,
   Share2,
   Shuffle,
+  Undo2,
   Wifi,
   X,
 } from "lucide-react";
@@ -33,7 +35,14 @@ interface FriendInviteModalProps {
   errorMessage: string | null;
   initialSide: SideChoice;
   initialTimeControl: TimeControlId;
-  onCreateRoom: (side: SideChoice, timeControlId: TimeControlId) => void;
+  initialAllowUndo: boolean;
+  initialUndoResetsTime: boolean;
+  onCreateRoom: (options: {
+    sideChoice: SideChoice;
+    timeControlId: TimeControlId;
+    allowUndo: boolean;
+    undoResetsTime: boolean;
+  }) => void;
   onJoinRoom: (roomCode: string) => void;
   onCancelRoom: () => void;
   onClose: () => void;
@@ -47,6 +56,8 @@ export function FriendInviteModal({
   errorMessage,
   initialSide,
   initialTimeControl,
+  initialAllowUndo,
+  initialUndoResetsTime,
   onCreateRoom,
   onJoinRoom,
   onCancelRoom,
@@ -56,6 +67,10 @@ export function FriendInviteModal({
   const [sideChoice, setSideChoice] = useState<SideChoice>(initialSide);
   const [timeControlId, setTimeControlId] =
     useState<TimeControlId>(initialTimeControl);
+  const [allowUndo, setAllowUndo] = useState<boolean>(initialAllowUndo);
+  const [undoResetsTime, setUndoResetsTime] = useState<boolean>(
+    initialUndoResetsTime
+  );
   const [joinInput, setJoinInput] = useState("");
   const [joinError, setJoinError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -562,10 +577,110 @@ export function FriendInviteModal({
                   </div>
                 </div>
 
+                {/* Match Rules: Allow Undo (+ optional Undo restores clock) */}
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setAllowUndo((v) => !v)}
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl transition-all cursor-pointer"
+                    style={{
+                      backgroundColor: allowUndo
+                        ? theme.accentSoft
+                        : theme.surfaceElevated,
+                      border: `1.5px solid ${allowUndo ? theme.accent : theme.border}`,
+                    }}
+                  >
+                    <div className="flex items-center gap-2 text-left">
+                      <Undo2
+                        className="w-4 h-4 shrink-0"
+                        style={{
+                          color: allowUndo ? theme.accent : theme.textSecondary,
+                        }}
+                      />
+                      <div>
+                        <div className="text-xs font-bold">Allow Undo</div>
+                        <div
+                          className="text-[10px]"
+                          style={{ color: theme.textMuted }}
+                        >
+                          Let both players take back moves in this match
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      className="text-[11px] font-bold px-2 py-0.5 rounded-md"
+                      style={{
+                        backgroundColor: allowUndo
+                          ? theme.accent
+                          : theme.surfaceBg,
+                        color: allowUndo ? theme.accentText : theme.textMuted,
+                      }}
+                    >
+                      {allowUndo ? "ON" : "OFF"}
+                    </span>
+                  </button>
+
+                  {allowUndo && timeControlId !== "untimed" && (
+                    <button
+                      type="button"
+                      onClick={() => setUndoResetsTime((v) => !v)}
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl transition-all cursor-pointer"
+                      style={{
+                        backgroundColor: undoResetsTime
+                          ? theme.accentSoft
+                          : theme.surfaceElevated,
+                        border: `1.5px solid ${undoResetsTime ? theme.accent : theme.border}`,
+                      }}
+                    >
+                      <div className="flex items-center gap-2 text-left">
+                        <History
+                          className="w-4 h-4 shrink-0"
+                          style={{
+                            color: undoResetsTime
+                              ? theme.accent
+                              : theme.textSecondary,
+                          }}
+                        />
+                        <div>
+                          <div className="text-xs font-bold">
+                            Undo restores clock
+                          </div>
+                          <div
+                            className="text-[10px]"
+                            style={{ color: theme.textMuted }}
+                          >
+                            Rewind remaining time for both players on undo
+                          </div>
+                        </div>
+                      </div>
+                      <span
+                        className="text-[11px] font-bold px-2 py-0.5 rounded-md"
+                        style={{
+                          backgroundColor: undoResetsTime
+                            ? theme.accent
+                            : theme.surfaceBg,
+                          color: undoResetsTime
+                            ? theme.accentText
+                            : theme.textMuted,
+                        }}
+                      >
+                        {undoResetsTime ? "ON" : "OFF"}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   disabled={isBusy}
-                  onClick={() => onCreateRoom(sideChoice, timeControlId)}
+                  onClick={() =>
+                    onCreateRoom({
+                      sideChoice,
+                      timeControlId,
+                      allowUndo,
+                      undoResetsTime,
+                    })
+                  }
                   className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold shadow-lg transition-all hover:brightness-110 active:scale-[0.99] cursor-pointer disabled:opacity-50"
                   style={{
                     backgroundColor: theme.accent,

@@ -301,6 +301,9 @@ export function ChessApp() {
   const onlineRoleRef = useRef<OnlineRole | null>(null);
   const onlineHostColorRef = useRef<Color>("w");
   const onlineTimeControlRef = useRef<TimeControlId>("blitz_5_0");
+  const [onlineAllowUndo, setOnlineAllowUndo] = useState(false);
+  const onlineAllowUndoRef = useRef(false);
+  const onlineUndoResetsTimeRef = useRef(true);
   const hostSyncedRef = useRef(false);
   const [incomingDrawOffer, setIncomingDrawOffer] = useState(false);
   const [outgoingDrawOffer, setOutgoingDrawOffer] = useState(false);
@@ -622,6 +625,8 @@ export function ChessApp() {
       hostColor: Color,
       timeControlId: TimeControlId,
       role: OnlineRole,
+      allowUndo: boolean,
+      matchUndoResetsTime: boolean,
       initialClocks?: { w: number; b: number }
     ) => {
       const myColor: Color =
@@ -634,6 +639,9 @@ export function ChessApp() {
 
       onlineHostColorRef.current = hostColor;
       onlineTimeControlRef.current = timeControlId;
+      onlineAllowUndoRef.current = allowUndo;
+      onlineUndoResetsTimeRef.current = matchUndoResetsTime;
+      setOnlineAllowUndo(allowUndo);
 
       chessRef.current = new Chess();
       setConfig((prev) => ({
@@ -688,13 +696,24 @@ export function ChessApp() {
             hostSyncedRef.current = true;
             const hostColor = onlineHostColorRef.current;
             const tcId = onlineTimeControlRef.current;
+            const allowUndo = onlineAllowUndoRef.current;
+            const matchUndoClock = onlineUndoResetsTimeRef.current;
             const tc = getTimeControl(tcId);
             const startClocks = { w: tc.initialMs, b: tc.initialMs };
-            applyOnlineMatchStart(hostColor, tcId, "host", startClocks);
+            applyOnlineMatchStart(
+              hostColor,
+              tcId,
+              "host",
+              allowUndo,
+              matchUndoClock,
+              startClocks
+            );
             p2pRef.current?.send({
               type: "sync_start",
               hostColor,
               timeControlId: tcId,
+              allowUndo,
+              undoResetsTime: matchUndoClock,
               fen: INITIAL_FEN,
               moves: [],
               clocks: startClocks,
@@ -711,6 +730,8 @@ export function ChessApp() {
             msg.hostColor,
             msg.timeControlId,
             role,
+            Boolean(msg.allowUndo),
+            Boolean(msg.undoResetsTime),
             msg.clocks
           );
           const myColor =
@@ -733,6 +754,48 @@ export function ChessApp() {
             true,
             msg.clocks
           );
+          break;
+        }
+        case "undo": {
+          if (!onlineAllowUndoRef.current) break;
+          const chess = chessRef.current;
+          const count = Math.max(1, Math.min(2, msg.plies));
+          let undone = 0;
+          for (let i = 0; i < count; i++) {
+            if (chess.undo()) undone++;
+          }
+          if (undone === 0) break;
+
+          const nextFen = chess.fen();
+          setLiveFen(nextFen);
+          setMoves((prev) => {
+            const next = prev.slice(0, Math.max(0, prev.length - undone));
+            clockHistoryRef.current = clockHistoryRef.current.slice(
+              0,
+              next.length + 1
+            );
+            setViewPly(next.length);
+            return next;
+          });
+          if (msg.clocks) {
+            const snapshot = { w: msg.clocks.w, b: msg.clocks.b };
+            clocksRef.current = snapshot;
+            setClocks(snapshot);
+            lastClockStampRef.current = performance.now();
+            lastLowSecondRef.current = {
+              w: Math.min(10, Math.ceil(snapshot.w / 1000)),
+              b: Math.min(10, Math.ceil(snapshot.b / 1000)),
+            };
+          }
+          setSelectedSquare(null);
+          setHintMove(null);
+          setAnimateMove(null);
+          setIncomingDrawOffer(false);
+          setOutgoingDrawOffer(false);
+          setGameOver(null);
+          setShowGameOverModal(false);
+          soundEngine.playMove();
+          showToast("Your friend undid the last move");
           break;
         }
         case "resign": {
@@ -777,7 +840,13 @@ export function ChessApp() {
         }
         case "rematch_start": {
           const role = onlineRoleRef.current ?? "guest";
-          applyOnlineMatchStart(msg.hostColor, msg.timeControlId, role);
+          applyOnlineMatchStart(
+            msg.hostColor,
+            msg.timeControlId,
+            role,
+            Boolean(msg.allowUndo),
+            Boolean(msg.undoResetsTime)
+          );
           const myColor =
             role === "host"
               ? msg.hostColor
@@ -817,6 +886,8 @@ export function ChessApp() {
     setOnlineStatus("idle");
     setOnlineRoomCode(null);
     setOnlineError(null);
+    setOnlineAllowUndo(false);
+    onlineAllowUndoRef.current = false;
     setIncomingDrawOffer(false);
     setOutgoingDrawOffer(false);
     setRematchState("idle");
@@ -826,20 +897,28 @@ export function ChessApp() {
   }, []);
 
   const handleCreateFriendRoom = useCallback(
-    (sideChoice: SideChoice, timeControlId: TimeControlId) => {
+    (options: {
+      sideChoice: SideChoice;
+      timeControlId: TimeControlId;
+      allowUndo: boolean;
+      undoResetsTime: boolean;
+    }) => {
       teardownOnlineSession();
 
       const resolvedHostColor: Color =
-        sideChoice === "random"
+        options.sideChoice === "random"
           ? Math.random() < 0.5
             ? "w"
             : "b"
-          : sideChoice;
+          : options.sideChoice;
       const roomCode = generateRoomCode();
 
       onlineRoleRef.current = "host";
       onlineHostColorRef.current = resolvedHostColor;
-      onlineTimeControlRef.current = timeControlId;
+      onlineTimeControlRef.current = options.timeControlId;
+      onlineAllowUndoRef.current = options.allowUndo;
+      onlineUndoResetsTimeRef.current = options.undoResetsTime;
+      setOnlineAllowUndo(options.allowUndo);
       hostSyncedRef.current = false;
       setOnlineStatus("creating");
       setOnlineRoomCode(roomCode);
@@ -860,12 +939,16 @@ export function ChessApp() {
               onlineHostColorRef.current,
               onlineTimeControlRef.current,
               "host",
+              onlineAllowUndoRef.current,
+              onlineUndoResetsTimeRef.current,
               startClocks
             );
             session.send({
               type: "sync_start",
               hostColor: onlineHostColorRef.current,
               timeControlId: onlineTimeControlRef.current,
+              allowUndo: onlineAllowUndoRef.current,
+              undoResetsTime: onlineUndoResetsTimeRef.current,
               fen: INITIAL_FEN,
               moves: [],
               clocks: startClocks,
@@ -1154,15 +1237,21 @@ export function ChessApp() {
         const nextHostColor: Color =
           onlineHostColorRef.current === "w" ? "b" : "w";
         const tcId = onlineTimeControlRef.current;
+        const allowUndo = onlineAllowUndoRef.current;
+        const matchUndoClock = onlineUndoResetsTimeRef.current;
         p2pRef.current?.send({
           type: "rematch_start",
           hostColor: nextHostColor,
           timeControlId: tcId,
+          allowUndo,
+          undoResetsTime: matchUndoClock,
         });
         applyOnlineMatchStart(
           nextHostColor,
           tcId,
-          onlineRoleRef.current ?? "host"
+          onlineRoleRef.current ?? "host",
+          allowUndo,
+          matchUndoClock
         );
         showToast("Rematch started with swapped colors!");
       } else if (rematchState === "idle") {
@@ -1192,18 +1281,19 @@ export function ChessApp() {
     showToast,
   ]);
 
-  // Undo logic (disabled during live online matches or while paused)
+  // Undo logic (enabled in online matches only when Host enabled Allow Undo)
   const canUndo =
-    config.mode !== "online" &&
     !isPaused &&
     moves.length > 0 &&
     !pendingPromotion &&
-    !(
-      config.mode === "ai" &&
-      config.humanColor === "b" &&
-      moves.length === 1 &&
-      !isAIThinking
-    );
+    (config.mode === "online"
+      ? onlineAllowUndo && onlineStatus === "connected" && !gameOver
+      : !(
+          config.mode === "ai" &&
+          config.humanColor === "b" &&
+          moves.length === 1 &&
+          !isAIThinking
+        ));
 
   const handleUndo = useCallback(() => {
     if (!canUndo) return;
@@ -1228,19 +1318,34 @@ export function ChessApp() {
     const nextPly = Math.max(0, moves.length - undone);
     clockHistoryRef.current = clockHistoryRef.current.slice(0, nextPly + 1);
 
-    if (undoResetsTime && timeControl.initialMs > 0) {
+    const shouldRestoreClock =
+      timeControl.initialMs > 0 &&
+      (config.mode === "online"
+        ? onlineUndoResetsTimeRef.current
+        : undoResetsTime);
+
+    let restoredSnapshot: { w: number; b: number } | undefined;
+    if (shouldRestoreClock) {
       const restored = clockHistoryRef.current[nextPly] ?? {
         w: timeControl.initialMs,
         b: timeControl.initialMs,
       };
-      const snapshot = { w: restored.w, b: restored.b };
-      clocksRef.current = snapshot;
-      setClocks(snapshot);
+      restoredSnapshot = { w: restored.w, b: restored.b };
+      clocksRef.current = restoredSnapshot;
+      setClocks(restoredSnapshot);
       lastClockStampRef.current = performance.now();
       lastLowSecondRef.current = {
-        w: Math.min(10, Math.ceil(snapshot.w / 1000)),
-        b: Math.min(10, Math.ceil(snapshot.b / 1000)),
+        w: Math.min(10, Math.ceil(restoredSnapshot.w / 1000)),
+        b: Math.min(10, Math.ceil(restoredSnapshot.b / 1000)),
       };
+    }
+
+    if (config.mode === "online") {
+      p2pRef.current?.send({
+        type: "undo",
+        plies: undone,
+        clocks: restoredSnapshot,
+      });
     }
 
     setLiveFen(nextFen);
@@ -1252,6 +1357,8 @@ export function ChessApp() {
     setSelectedSquare(null);
     setHintMove(null);
     setAnimateMove(null);
+    setIncomingDrawOffer(false);
+    setOutgoingDrawOffer(false);
     setGameOver(null);
     setShowGameOverModal(false);
     if (autoFlipTimerRef.current) {
@@ -1913,6 +2020,8 @@ export function ChessApp() {
           errorMessage={onlineError}
           initialSide={config.sideChoice}
           initialTimeControl={config.timeControlId}
+          initialAllowUndo={onlineAllowUndo}
+          initialUndoResetsTime={undoResetsTime}
           onCreateRoom={handleCreateFriendRoom}
           onJoinRoom={handleJoinFriendRoom}
           onCancelRoom={teardownOnlineSession}
