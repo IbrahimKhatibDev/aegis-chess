@@ -355,13 +355,6 @@ export function ChessApp() {
     () => updateStoredPrefs({ autoFlip: !getPrefsSnapshot().autoFlip }),
     []
   );
-  const toggleUndoResetsTime = useCallback(
-    () =>
-      updateStoredPrefs({
-        undoResetsTime: !getPrefsSnapshot().undoResetsTime,
-      }),
-    []
-  );
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -1862,9 +1855,7 @@ export function ChessApp() {
               isThinking={isAIThinking}
               isPvP={config.mode === "pvp"}
               isTimed={timeControl.initialMs > 0}
-              isOnline={config.mode === "online"}
               autoFlip={autoFlip}
-              undoResetsTime={undoResetsTime}
               onSelectTheme={setThemeId}
               onSelectPieceSet={setPieceSetId}
               onNewGame={() => setShowNewGameModal(true)}
@@ -1875,7 +1866,6 @@ export function ChessApp() {
               onResign={handleResign}
               onDraw={handleDraw}
               onToggleAutoFlip={toggleAutoFlip}
-              onToggleUndoResetsTime={toggleUndoResetsTime}
               onGoToPly={handleGoToPly}
               onCopyFen={handleCopyFen}
               onCopyPgn={handleCopyPgn}
