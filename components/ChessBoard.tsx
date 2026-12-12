@@ -8,7 +8,7 @@ import React, {
   useState,
 } from "react";
 import { Chess, type Color, type PieceSymbol, type Square } from "chess.js";
-import { RotateCcw } from "lucide-react";
+import { Pause, Play, RotateCcw } from "lucide-react";
 import type { AppTheme } from "@/lib/themes";
 import type { HintMove, PieceSetId } from "@/lib/types";
 import { PieceIcon } from "./PieceIcons";
@@ -40,6 +40,11 @@ interface ChessBoardProps {
   checkSquare: Square | null;
   hintMove: HintMove | null;
   animateMove: AnimatedMoveInfo | null;
+  turnAnimKey?: number;
+  isPaused?: boolean;
+  pausedByLabel?: string;
+  pausedClocks?: { w: number; b: number } | null;
+  onResume?: () => void;
   isReviewing: boolean;
   onReturnToLive: () => void;
   canPickPiece: (sq: Square) => boolean;
@@ -566,6 +571,18 @@ function BoardArrowGraphic({
   );
 }
 
+function formatPausedClock(ms: number): string {
+  const clamped = Math.max(0, ms);
+  const totalSeconds = Math.floor(clamped / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (clamped < 10_000) {
+    const tenths = Math.floor((clamped % 1000) / 100);
+    return `${minutes}:${String(seconds).padStart(2, "0")}.${tenths}`;
+  }
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
 export function ChessBoard({
   fen,
   orientation,
@@ -579,13 +596,29 @@ export function ChessBoard({
   checkSquare,
   hintMove,
   animateMove,
+  turnAnimKey = 0,
+  isPaused = false,
+  pausedByLabel,
+  pausedClocks = null,
+  onResume,
   isReviewing,
   onReturnToLive,
   canPickPiece,
   onSelectSquare,
   onAttemptMove,
 }: ChessBoardProps) {
+  const frameRef = useRef<HTMLDivElement | null>(null);
   const boardRef = useRef<HTMLDivElement | null>(null);
+
+  // Trigger 3D lift-and-turn animation imperatively when board rotates 180°
+  useEffect(() => {
+    if (turnAnimKey <= 0) return;
+    const el = frameRef.current;
+    if (!el) return;
+    el.classList.remove("chess-board-turning");
+    void el.offsetWidth; // Force reflow so rapid flips replay smoothly
+    el.classList.add("chess-board-turning");
+  }, [turnAnimKey]);
 
   // Piece drag state (left-click / touch)
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -802,6 +835,8 @@ export function ChessBoard({
     e: React.PointerEvent<HTMLButtonElement>,
     square: Square
   ) => {
+    if (isPaused) return;
+
     // Right-click: draw analysis arrow or highlight square — never selects or moves pieces
     if (e.button === 2) {
       e.preventDefault();
@@ -913,9 +948,15 @@ export function ChessBoard({
       className="relative w-full aspect-square select-none"
       onContextMenu={(e) => e.preventDefault()}
     >
-      {/* Outer sculpted board frame */}
+      {/* Outer sculpted board frame (lifts & turns smoothly in 3D on flip) */}
       <div
-        className="relative w-full h-full rounded-2xl p-2 sm:p-2.5 transition-all duration-300"
+        ref={frameRef}
+        onAnimationEnd={(e) => {
+          if (e.target === frameRef.current) {
+            frameRef.current?.classList.remove("chess-board-turning");
+          }
+        }}
+        className="relative w-full h-full rounded-2xl p-2 sm:p-2.5 transition-shadow duration-300"
         style={{
           background: theme.boardFrame,
           border: `1.5px solid ${theme.boardFrameBorder}`,
@@ -1086,15 +1127,15 @@ export function ChessBoard({
                   </span>
                 )}
 
-                {/* Chess Piece */}
-                {piece && (
+                {/* Chess Piece (hidden completely while paused so position cannot be studied) */}
+                {piece && !isPaused && (
                   <div
                     key={
                       shouldSlide
                         ? `${square}-${piece.color}${piece.type}-${slideOffset.id}`
                         : `${square}-${piece.color}${piece.type}`
                     }
-                    className={`pointer-events-none relative z-10 w-[86%] h-[86%] flex items-center justify-center transition-opacity duration-100 ${
+                    className={`chess-piece-upright pointer-events-none relative z-10 w-[86%] h-[86%] flex items-center justify-center transition-opacity duration-100 ${
                       shouldSlide ? "chess-piece-slide" : ""
                     }`}
                     style={
@@ -1122,7 +1163,7 @@ export function ChessBoard({
           })}
 
           {/* Board Arrows Layer: Hint + User Right-Click Planning Arrows */}
-          {hasAnyArrow && (
+          {hasAnyArrow && !isPaused && (
             <svg
               viewBox="0 0 800 800"
               className="pointer-events-none absolute inset-0 w-full h-full z-20"
@@ -1165,7 +1206,7 @@ export function ChessBoard({
           )}
 
           {/* History review floating banner */}
-          {isReviewing && (
+          {isReviewing && !isPaused && (
             <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30">
               <button
                 type="button"
@@ -1179,6 +1220,100 @@ export function ChessBoard({
                 <RotateCcw className="w-3.5 h-3.5" />
                 Reviewing history — Return to live
               </button>
+            </div>
+          )}
+
+          {/* Full-Board Pause Cover (hides pieces while timed game clocks are frozen) */}
+          {isPaused && (
+            <div
+              role="dialog"
+              aria-label="Game Paused"
+              className="absolute inset-0 z-40 flex flex-col items-center justify-center p-6 text-center backdrop-blur-xl"
+              style={{
+                background: theme.pageBg,
+                color: theme.textPrimary,
+              }}
+            >
+              <div
+                className="w-full max-w-[280px] rounded-2xl p-5 shadow-2xl space-y-4"
+                style={{
+                  backgroundColor: theme.surfaceBg,
+                  border: `1.5px solid ${theme.borderStrong}`,
+                }}
+              >
+                <div
+                  className="mx-auto w-12 h-12 rounded-2xl flex items-center justify-center"
+                  style={{
+                    backgroundColor: theme.accentSoft,
+                    border: `1.5px solid ${theme.accent}`,
+                    color: theme.accent,
+                  }}
+                >
+                  <Pause className="w-6 h-6" />
+                </div>
+
+                <div>
+                  <h2 className="text-lg font-extrabold tracking-tight">
+                    Game Paused
+                  </h2>
+                  <p
+                    className="text-xs mt-1 leading-relaxed"
+                    style={{ color: theme.textSecondary }}
+                  >
+                    {pausedByLabel
+                      ? `${pausedByLabel} — board hidden while clocks are frozen.`
+                      : "Board hidden while clocks are frozen."}
+                  </p>
+                </div>
+
+                {pausedClocks && (
+                  <div
+                    className="grid grid-cols-2 gap-2 p-2.5 rounded-xl font-mono text-xs"
+                    style={{
+                      backgroundColor: theme.surfaceElevated,
+                      border: `1px solid ${theme.border}`,
+                    }}
+                  >
+                    <div>
+                      <div
+                        className="text-[10px] uppercase tracking-wider font-semibold"
+                        style={{ color: theme.textMuted }}
+                      >
+                        White
+                      </div>
+                      <div className="text-sm font-bold tabular-nums mt-0.5">
+                        {formatPausedClock(pausedClocks.w)}
+                      </div>
+                    </div>
+                    <div>
+                      <div
+                        className="text-[10px] uppercase tracking-wider font-semibold"
+                        style={{ color: theme.textMuted }}
+                      >
+                        Black
+                      </div>
+                      <div className="text-sm font-bold tabular-nums mt-0.5">
+                        {formatPausedClock(pausedClocks.b)}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {onResume && (
+                  <button
+                    type="button"
+                    onClick={onResume}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold shadow-lg transition-all hover:brightness-110 active:scale-[0.99] cursor-pointer"
+                    style={{
+                      backgroundColor: theme.accent,
+                      color: theme.accentText,
+                    }}
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    Resume Match
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>

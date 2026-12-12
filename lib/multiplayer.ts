@@ -30,6 +30,11 @@ export type OnlineMessage =
       type: "rematch_start";
       hostColor: Color;
       timeControlId: TimeControlId;
+    }
+  | {
+      type: "pause_toggle";
+      paused: boolean;
+      clocks: { w: number; b: number };
     };
 
 export function generateRoomCode(): string {
@@ -90,7 +95,8 @@ export function isOnlineMessage(data: unknown): data is OnlineMessage {
     candidate.type === "draw_offer" ||
     candidate.type === "draw_response" ||
     candidate.type === "rematch_request" ||
-    candidate.type === "rematch_start"
+    candidate.type === "rematch_start" ||
+    candidate.type === "pause_toggle"
   );
 }
 

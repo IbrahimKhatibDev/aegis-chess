@@ -34,7 +34,8 @@ A complete, 100% client-side chess web app built with **Next.js (App Router)**, 
 | Highlight square | Right-click a single square |
 | Clear arrows / hint | Left-click anywhere or `Esc` |
 | Toggle AI Hint | `H` |
-| Flip board | `F` |
+| Flip board (3D lift & turn) | `F` |
+| Pause / Resume timed match | `P` |
 | Step move history | `←` / `→` |
 | Undo move | `Ctrl+Z` / `Cmd+Z` |
 

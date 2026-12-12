@@ -20,6 +20,8 @@ import {
   Grid3x3,
   Handshake,
   Link2,
+  Pause,
+  Play,
   Settings2,
   Sparkles,
   Volume2,
@@ -267,6 +269,12 @@ export function ChessApp() {
   const [hintMove, setHintMove] = useState<HintMove | null>(null);
   const [animateMove, setAnimateMove] = useState<AnimatedMoveInfo | null>(null);
   const animCounterRef = useRef(0);
+  const [turnAnimKey, setTurnAnimKey] = useState(0);
+  const autoFlipTimerRef = useRef<number | null>(null);
+
+  // Timed-game pause state
+  const [isPaused, setIsPaused] = useState(false);
+  const [pausedBy, setPausedBy] = useState<"local" | "remote" | null>(null);
 
   // Modals & Toasts
   const [gameOver, setGameOver] = useState<GameOverState | null>(null);
@@ -346,10 +354,13 @@ export function ChessApp() {
     }, 2600);
   }, []);
 
-  // Cleanup P2P & toast timers on unmount
+  // Cleanup P2P, auto-flip & toast timers on unmount
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (autoFlipTimerRef.current) {
+        window.clearTimeout(autoFlipTimerRef.current);
+      }
       p2pRef.current?.destroy();
       p2pRef.current = null;
     };
@@ -388,13 +399,20 @@ export function ChessApp() {
   }, [liveFen]);
 
   const isAIThinking =
-    config.mode === "ai" && !gameOver && liveTurn !== config.humanColor;
+    config.mode === "ai" &&
+    !gameOver &&
+    !isPaused &&
+    liveTurn !== config.humanColor;
 
   const isOnlineDisconnected =
     config.mode === "online" && onlineStatus !== "connected";
 
+  const canPause =
+    timeControl.initialMs > 0 && !gameOver && !isOnlineDisconnected;
+
   const isHumansTurn =
     !gameOver &&
+    !isPaused &&
     !isReviewing &&
     !isAIThinking &&
     !isOnlineDisconnected &&
@@ -556,10 +574,24 @@ export function ChessApp() {
       lastClockStampRef.current = performance.now();
 
       if (overState) {
+        setIsPaused(false);
+        setPausedBy(null);
         setGameOver(overState);
         setShowGameOverModal(true);
       } else if (currConfig.mode === "pvp" && autoFlip) {
-        setOrientation(chess.turn());
+        const nextTurn = chess.turn();
+        if (autoFlipTimerRef.current) {
+          window.clearTimeout(autoFlipTimerRef.current);
+        }
+        // Let the piece finish sliding before lifting and turning the board
+        autoFlipTimerRef.current = window.setTimeout(() => {
+          setOrientation((prev) => {
+            if (prev !== nextTurn) {
+              setTurnAnimKey((k) => k + 1);
+            }
+            return nextTurn;
+          });
+        }, 230);
       }
 
       playMoveAudio(executed, overState);
@@ -603,6 +635,11 @@ export function ChessApp() {
       setPendingPromotion(null);
       setHintMove(null);
       setAnimateMove(null);
+      setIsPaused(false);
+      setPausedBy(null);
+      if (autoFlipTimerRef.current) {
+        window.clearTimeout(autoFlipTimerRef.current);
+      }
       setGameOver(null);
       setShowGameOverModal(false);
       setShowNewGameModal(false);
@@ -610,6 +647,11 @@ export function ChessApp() {
       setIncomingDrawOffer(false);
       setOutgoingDrawOffer(false);
       setRematchState("idle");
+      setIsPaused(false);
+      setPausedBy(null);
+      if (autoFlipTimerRef.current) {
+        window.clearTimeout(autoFlipTimerRef.current);
+      }
       clocksRef.current = nextClocks;
       setClocks(nextClocks);
       lastClockStampRef.current = null;
@@ -730,6 +772,22 @@ export function ChessApp() {
           );
           break;
         }
+        case "pause_toggle": {
+          clocksRef.current = msg.clocks;
+          setClocks(msg.clocks);
+          setIsPaused(msg.paused);
+          setPausedBy(msg.paused ? "remote" : null);
+          if (msg.paused) {
+            setSelectedSquare(null);
+            setHintMove(null);
+            setPendingPromotion(null);
+            showToast("Your friend paused the match");
+          } else {
+            lastClockStampRef.current = performance.now();
+            showToast("Your friend resumed the match");
+          }
+          break;
+        }
       }
     },
     [applyOnlineMatchStart, commitMove, showToast]
@@ -745,6 +803,8 @@ export function ChessApp() {
     setIncomingDrawOffer(false);
     setOutgoingDrawOffer(false);
     setRematchState("idle");
+    setIsPaused(false);
+    setPausedBy(null);
     clearJoinQueryParam();
   }, []);
 
@@ -933,11 +993,12 @@ export function ChessApp() {
     };
   }, [isAIThinking, liveFen, config.difficulty, commitMove]);
 
-  // Live chess clock ticker (starts after first move is played)
+  // Live chess clock ticker (starts after first move is played, freezes while paused)
   const isClockRunning =
     timeControl.initialMs > 0 &&
     moves.length > 0 &&
     !gameOver &&
+    !isPaused &&
     !isOnlineDisconnected;
 
   useEffect(() => {
@@ -1045,6 +1106,11 @@ export function ChessApp() {
       setPendingPromotion(null);
       setHintMove(null);
       setAnimateMove(null);
+      setIsPaused(false);
+      setPausedBy(null);
+      if (autoFlipTimerRef.current) {
+        window.clearTimeout(autoFlipTimerRef.current);
+      }
       setGameOver(null);
       setShowGameOverModal(false);
       setShowNewGameModal(false);
@@ -1102,9 +1168,10 @@ export function ChessApp() {
     showToast,
   ]);
 
-  // Undo logic (disabled during live online matches for fair play)
+  // Undo logic (disabled during live online matches or while paused)
   const canUndo =
     config.mode !== "online" &&
+    !isPaused &&
     moves.length > 0 &&
     !pendingPromotion &&
     !(
@@ -1145,15 +1212,49 @@ export function ChessApp() {
     setAnimateMove(null);
     setGameOver(null);
     setShowGameOverModal(false);
+    if (autoFlipTimerRef.current) {
+      window.clearTimeout(autoFlipTimerRef.current);
+    }
     if (config.mode === "pvp" && autoFlip) {
-      setOrientation(chess.turn());
+      const targetOrientation = chess.turn();
+      setOrientation((prev) => {
+        if (prev !== targetOrientation) {
+          setTurnAnimKey((k) => k + 1);
+        }
+        return targetOrientation;
+      });
     }
     soundEngine.playMove();
   }, [canUndo, config.mode, config.humanColor, autoFlip, moves.length]);
 
   const handleFlip = useCallback(() => {
+    if (autoFlipTimerRef.current) {
+      window.clearTimeout(autoFlipTimerRef.current);
+    }
     setOrientation((prev) => (prev === "w" ? "b" : "w"));
+    setTurnAnimKey((k) => k + 1);
   }, []);
+
+  const handleTogglePause = useCallback(() => {
+    if (!canPause) return;
+    const nextPaused = !isPaused;
+    setIsPaused(nextPaused);
+    setPausedBy(nextPaused ? "local" : null);
+    if (nextPaused) {
+      setSelectedSquare(null);
+      setHintMove(null);
+      setPendingPromotion(null);
+    } else {
+      lastClockStampRef.current = performance.now();
+    }
+    if (config.mode === "online") {
+      p2pRef.current?.send({
+        type: "pause_toggle",
+        paused: nextPaused,
+        clocks: clocksRef.current,
+      });
+    }
+  }, [canPause, isPaused, config.mode]);
 
   // Hint disabled during live online friend games for fair play
   const canHint = isHumansTurn && config.mode !== "online";
@@ -1302,6 +1403,8 @@ export function ChessApp() {
         handleGoToPly(Math.min(moves.length, viewPly + 1));
       } else if (e.key === "f" || e.key === "F") {
         if (!e.metaKey && !e.ctrlKey) handleFlip();
+      } else if (e.key === "p" || e.key === "P") {
+        if (!e.metaKey && !e.ctrlKey) handleTogglePause();
       } else if (e.key === "h" || e.key === "H") {
         if (!e.metaKey && !e.ctrlKey) handleHint();
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
@@ -1321,6 +1424,7 @@ export function ChessApp() {
     moves.length,
     handleGoToPly,
     handleFlip,
+    handleTogglePause,
     handleHint,
     handleUndo,
   ]);
@@ -1356,7 +1460,8 @@ export function ChessApp() {
       sublabel,
       color,
       isAI,
-      isActiveTurn: !gameOver && !isOnlineDisconnected && liveTurn === color,
+      isActiveTurn:
+        !gameOver && !isPaused && !isOnlineDisconnected && liveTurn === color,
       isThinking: isAI && isAIThinking,
       timeMs: timeControl.initialMs > 0 ? clocks[color] : null,
       capturedPieces:
@@ -1463,6 +1568,38 @@ export function ChessApp() {
             >
               Check!
             </span>
+          )}
+
+          {/* Timed-Game Pause / Resume Button */}
+          {timeControl.initialMs > 0 && !gameOver && (
+            <button
+              type="button"
+              onClick={handleTogglePause}
+              disabled={!canPause}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              style={{
+                backgroundColor: isPaused
+                  ? theme.accent
+                  : theme.surfaceElevated,
+                color: isPaused ? theme.accentText : theme.textPrimary,
+                border: `1px solid ${isPaused ? theme.accent : theme.borderStrong}`,
+              }}
+              title={
+                isPaused
+                  ? "Resume timed match (P)"
+                  : "Pause clocks & hide board (P)"
+              }
+              aria-pressed={isPaused}
+            >
+              {isPaused ? (
+                <Play className="w-3.5 h-3.5 fill-current" />
+              ) : (
+                <Pause className="w-3.5 h-3.5" style={{ color: theme.accent }} />
+              )}
+              <span className="hidden sm:inline">
+                {isPaused ? "Resume" : "Pause"}
+              </span>
+            </button>
           )}
 
           {/* Play Friend Invite Button */}
@@ -1580,6 +1717,17 @@ export function ChessApp() {
               checkSquare={displayedCheckSquare}
               hintMove={isReviewing ? null : hintMove}
               animateMove={animateMove}
+              turnAnimKey={turnAnimKey}
+              isPaused={isPaused}
+              pausedByLabel={
+                config.mode === "online"
+                  ? pausedBy === "remote"
+                    ? "Paused by your friend"
+                    : "Paused by you"
+                  : undefined
+              }
+              pausedClocks={timeControl.initialMs > 0 ? clocks : null}
+              onResume={handleTogglePause}
               isReviewing={isReviewing}
               onReturnToLive={() => handleGoToPly(moves.length)}
               canPickPiece={canPickPiece}
