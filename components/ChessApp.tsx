@@ -33,6 +33,12 @@ import {
   computeMaterialSummary,
 } from "@/lib/ai";
 import {
+  computeStockfishHint,
+  computeStockfishMove,
+  resetStockfishGame,
+  warmupStockfish,
+} from "@/lib/stockfish";
+import {
   generateRoomCode,
   normalizeRoomCode,
   P2PChessSession,
@@ -276,6 +282,8 @@ export function ChessApp() {
   const [pendingPromotion, setPendingPromotion] =
     useState<PendingPromotion | null>(null);
   const [hintMove, setHintMove] = useState<HintMove | null>(null);
+  const [isHintLoading, setIsHintLoading] = useState(false);
+  const hintAbortRef = useRef<AbortController | null>(null);
   const [animateMove, setAnimateMove] = useState<AnimatedMoveInfo | null>(null);
   const animCounterRef = useRef(0);
   const [turnAnimKey, setTurnAnimKey] = useState(0);
@@ -376,10 +384,17 @@ export function ChessApp() {
       if (autoFlipTimerRef.current) {
         window.clearTimeout(autoFlipTimerRef.current);
       }
+      hintAbortRef.current?.abort();
+      hintAbortRef.current = null;
       p2pRef.current?.destroy();
       p2pRef.current = null;
     };
   }, []);
+
+  const uciMoves = useMemo(
+    () => moves.map((m) => `${m.from}${m.to}${m.promotion ?? ""}`),
+    [moves]
+  );
 
   // Derived view values (live vs history review)
   const isReviewing = viewPly < moves.length;
@@ -586,6 +601,9 @@ export function ChessApp() {
         return next;
       });
       setSelectedSquare(null);
+      hintAbortRef.current?.abort();
+      hintAbortRef.current = null;
+      setIsHintLoading(false);
       setHintMove(null);
       setPendingPromotion(null);
       setIncomingDrawOffer(false);
@@ -657,8 +675,12 @@ export function ChessApp() {
       setViewPly(0);
       setSelectedSquare(null);
       setPendingPromotion(null);
+      hintAbortRef.current?.abort();
+      hintAbortRef.current = null;
+      setIsHintLoading(false);
       setHintMove(null);
       setAnimateMove(null);
+      resetStockfishGame();
       setIsPaused(false);
       setPausedBy(null);
       if (autoFlipTimerRef.current) {
@@ -1064,34 +1086,71 @@ export function ChessApp() {
     [pendingPromotion, commitMove]
   );
 
-  // AI move loop with natural 260-470ms delay & clean cancellation
+  // Warm up Stockfish WASM worker when playing against AI
+  useEffect(() => {
+    if (config.mode === "ai") {
+      warmupStockfish();
+    }
+  }, [config.mode]);
+
+  // AI move loop powered by Stockfish WASM worker (with TS engine fallback)
   useEffect(() => {
     if (!isAIThinking) return;
 
-    let cancelled = false;
-    const delayMs = 260 + Math.floor(Math.random() * 210);
+    const controller = new AbortController();
+    const startedAt = performance.now();
     const fenSnapshot = liveFen;
+    const movesSnapshot = uciMoves;
+    const difficulty = config.difficulty;
+    let delayTimer: number | null = null;
 
-    const timer = window.setTimeout(() => {
-      if (cancelled) return;
-      const best = computeBestMove(fenSnapshot, config.difficulty);
-      if (cancelled) return;
+    void (async () => {
+      let best: Move | null = null;
+      try {
+        best = await computeStockfishMove({
+          fen: fenSnapshot,
+          uciMoves: movesSnapshot,
+          difficulty,
+          signal: controller.signal,
+        });
+      } catch {
+        best = null;
+      }
 
-      if (best) {
+      if (controller.signal.aborted) return;
+
+      if (!best) {
+        best = computeBestMove(fenSnapshot, difficulty);
+      }
+      if (!best || controller.signal.aborted) return;
+
+      const elapsed = performance.now() - startedAt;
+      const waitMs = Math.max(0, 280 - elapsed);
+
+      const applyMove = () => {
+        if (controller.signal.aborted) return;
         commitMove(
           best.from,
           best.to,
           best.promotion as Exclude<PieceSymbol, "p" | "k"> | undefined,
           false
         );
+      };
+
+      if (waitMs > 0) {
+        delayTimer = window.setTimeout(applyMove, waitMs);
+      } else {
+        applyMove();
       }
-    }, delayMs);
+    })();
 
     return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
+      controller.abort();
+      if (delayTimer !== null) {
+        window.clearTimeout(delayTimer);
+      }
     };
-  }, [isAIThinking, liveFen, config.difficulty, commitMove]);
+  }, [isAIThinking, liveFen, uciMoves, config.difficulty, commitMove]);
 
   // Live chess clock ticker (starts after first move is played, freezes while paused)
   const isClockRunning =
@@ -1208,8 +1267,12 @@ export function ChessApp() {
       setViewPly(0);
       setSelectedSquare(null);
       setPendingPromotion(null);
+      hintAbortRef.current?.abort();
+      hintAbortRef.current = null;
+      setIsHintLoading(false);
       setHintMove(null);
       setAnimateMove(null);
+      resetStockfishGame();
       setIsPaused(false);
       setPausedBy(null);
       if (autoFlipTimerRef.current) {
@@ -1355,6 +1418,9 @@ export function ChessApp() {
       return next;
     });
     setSelectedSquare(null);
+    hintAbortRef.current?.abort();
+    hintAbortRef.current = null;
+    setIsHintLoading(false);
     setHintMove(null);
     setAnimateMove(null);
     setIncomingDrawOffer(false);
@@ -1399,6 +1465,9 @@ export function ChessApp() {
     setPausedBy(nextPaused ? "local" : null);
     if (nextPaused) {
       setSelectedSquare(null);
+      hintAbortRef.current?.abort();
+      hintAbortRef.current = null;
+      setIsHintLoading(false);
       setHintMove(null);
       setPendingPromotion(null);
     } else {
@@ -1416,8 +1485,17 @@ export function ChessApp() {
   // Hint disabled during live online friend games for fair play
   const canHint = isHumansTurn && config.mode !== "online";
 
-  const handleHint = useCallback(() => {
+  const cancelPendingHint = useCallback(() => {
+    if (hintAbortRef.current) {
+      hintAbortRef.current.abort();
+      hintAbortRef.current = null;
+    }
+    setIsHintLoading(false);
+  }, []);
+
+  const handleHint = useCallback(async () => {
     if (hintMove) {
+      cancelPendingHint();
       setHintMove(null);
       if (selectedSquare === hintMove.from) {
         setSelectedSquare(null);
@@ -1425,13 +1503,51 @@ export function ChessApp() {
       return;
     }
     if (!canHint) return;
-    const best = computeHintMove(liveFen);
-    if (best) {
-      setHintMove(best);
-      setSelectedSquare(best.from);
-      showToast(`Hint: ${best.san} (${best.from} → ${best.to})`);
+
+    cancelPendingHint();
+    const controller = new AbortController();
+    hintAbortRef.current = controller;
+    setIsHintLoading(true);
+    const fenSnapshot = liveFen;
+    const movesSnapshot = uciMoves;
+
+    try {
+      let best: HintMove | null = null;
+      try {
+        best = await computeStockfishHint({
+          fen: fenSnapshot,
+          uciMoves: movesSnapshot,
+          signal: controller.signal,
+        });
+      } catch {
+        best = null;
+      }
+
+      if (controller.signal.aborted) return;
+
+      if (!best) {
+        best = computeHintMove(fenSnapshot);
+      }
+      if (best && !controller.signal.aborted) {
+        setHintMove(best);
+        setSelectedSquare(best.from);
+        showToast(`Hint: ${best.san} (${best.from} → ${best.to})`);
+      }
+    } finally {
+      if (hintAbortRef.current === controller) {
+        hintAbortRef.current = null;
+        setIsHintLoading(false);
+      }
     }
-  }, [hintMove, selectedSquare, canHint, liveFen, showToast]);
+  }, [
+    hintMove,
+    selectedSquare,
+    canHint,
+    liveFen,
+    uciMoves,
+    cancelPendingHint,
+    showToast,
+  ]);
 
   const handleResign = useCallback(() => {
     if (gameOver || moves.length === 0) return;
@@ -1530,6 +1646,9 @@ export function ChessApp() {
 
   const handleGoToPly = useCallback((ply: number) => {
     setSelectedSquare(null);
+    hintAbortRef.current?.abort();
+    hintAbortRef.current = null;
+    setIsHintLoading(false);
     setHintMove(null);
     setAnimateMove(null);
     setViewPly(ply);
@@ -1596,7 +1715,7 @@ export function ChessApp() {
       config.mode === "online" && color !== config.humanColor;
     const diffMeta = DIFFICULTY_META[config.difficulty];
     const label = isAI
-      ? "Chess AI"
+      ? "Stockfish"
       : isRemoteFriend
         ? "Friend"
         : config.mode === "ai" || config.mode === "online"
@@ -1853,8 +1972,6 @@ export function ChessApp() {
               }
               pausedClocks={timeControl.initialMs > 0 ? clocks : null}
               onResume={handleTogglePause}
-              isReviewing={isReviewing}
-              onReturnToLive={() => handleGoToPly(moves.length)}
               canPickPiece={canPickPiece}
               onSelectSquare={setSelectedSquare}
               onAttemptMove={handleAttemptMove}
@@ -1959,7 +2076,7 @@ export function ChessApp() {
               isPaused={isPaused}
               isHintActive={Boolean(hintMove && !isReviewing)}
               isGameOver={Boolean(gameOver)}
-              isThinking={isAIThinking}
+              isThinking={isAIThinking || isHintLoading}
               isPvP={config.mode === "pvp"}
               isTimed={timeControl.initialMs > 0}
               autoFlip={autoFlip}

@@ -8,7 +8,7 @@ import React, {
   useState,
 } from "react";
 import { Chess, type Color, type PieceSymbol, type Square } from "chess.js";
-import { Pause, Play, RotateCcw } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import type { AppTheme } from "@/lib/themes";
 import type { HintMove, PieceSetId } from "@/lib/types";
 import { PieceIcon } from "./PieceIcons";
@@ -45,8 +45,6 @@ interface ChessBoardProps {
   pausedByLabel?: string;
   pausedClocks?: { w: number; b: number } | null;
   onResume?: () => void;
-  isReviewing: boolean;
-  onReturnToLive: () => void;
   canPickPiece: (sq: Square) => boolean;
   onSelectSquare: (sq: Square | null) => void;
   onAttemptMove: (from: Square, to: Square, viaDrag: boolean) => boolean;
@@ -601,8 +599,6 @@ export function ChessBoard({
   pausedByLabel,
   pausedClocks = null,
   onResume,
-  isReviewing,
-  onReturnToLive,
   canPickPiece,
   onSelectSquare,
   onAttemptMove,
@@ -1208,24 +1204,6 @@ export function ChessBoard({
                 />
               )}
             </svg>
-          )}
-
-          {/* History review floating banner */}
-          {isReviewing && !isPaused && (
-            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30">
-              <button
-                type="button"
-                onClick={onReturnToLive}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold shadow-lg transition-transform hover:scale-105 cursor-pointer"
-                style={{
-                  backgroundColor: theme.accent,
-                  color: theme.accentText,
-                }}
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Reviewing history — Return to live
-              </button>
-            </div>
           )}
 
           {/* Full-Board Pause Cover (hides pieces while timed game clocks are frozen) */}

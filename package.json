@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "postinstall": "node scripts/copy-stockfish.mjs",
+    "predev": "node scripts/copy-stockfish.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-stockfish.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
@@ -14,7 +17,8 @@
     "next": "16.5.1",
     "peerjs": "^1.5.5",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "stockfish": "^19.0.2"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

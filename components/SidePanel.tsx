@@ -16,6 +16,7 @@ import {
   Play,
   Plus,
   Repeat,
+  RotateCcw,
   RotateCw,
   Shapes,
   Undo2,
@@ -87,6 +88,7 @@ export function SidePanel({
 }: SidePanelProps) {
   const historyScrollRef = useRef<HTMLDivElement | null>(null);
   const [copiedType, setCopiedType] = useState<"fen" | "pgn" | null>(null);
+  const isReviewing = viewPly < moves.length;
 
   // Pair moves into rows: [{ moveNumber, white, black }]
   const moveRows = useMemo(() => {
@@ -371,6 +373,36 @@ export function SidePanel({
             </button>
           </div>
         </div>
+
+        {/* History review notice (placed in move panel so it never covers board pieces) */}
+        {isReviewing && !isPaused && (
+          <div
+            className="flex items-center justify-between gap-2 px-3 py-1.5 border-b"
+            style={{
+              backgroundColor: theme.accentSoft,
+              borderColor: theme.border,
+            }}
+          >
+            <span
+              className="text-xs font-semibold truncate"
+              style={{ color: theme.accent }}
+            >
+              Reviewing history
+            </span>
+            <button
+              type="button"
+              onClick={() => onGoToPly(moves.length)}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold shadow-sm transition-transform hover:scale-[1.03] active:scale-[0.98] cursor-pointer shrink-0"
+              style={{
+                backgroundColor: theme.accent,
+                color: theme.accentText,
+              }}
+            >
+              <RotateCcw className="w-3 h-3" />
+              Return to live
+            </button>
+          </div>
+        )}
 
         {/* Scrollable move table */}
         <div

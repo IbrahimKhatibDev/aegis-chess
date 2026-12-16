@@ -317,6 +317,13 @@ const DIFFICULTY_CONFIG: Record<AIDifficulty, DifficultyConfig> = {
     noiseCp: 45,
     topKRandomChance: 0.12,
   },
+  intermediate: {
+    maxDepth: 3,
+    budgetMs: 220,
+    useQuiescence: true,
+    noiseCp: 20,
+    topKRandomChance: 0.04,
+  },
   club: {
     maxDepth: 3,
     budgetMs: 280,
@@ -327,6 +334,13 @@ const DIFFICULTY_CONFIG: Record<AIDifficulty, DifficultyConfig> = {
   master: {
     maxDepth: 4,
     budgetMs: 420,
+    useQuiescence: true,
+    noiseCp: 0,
+    topKRandomChance: 0,
+  },
+  grandmaster: {
+    maxDepth: 4,
+    budgetMs: 600,
     useQuiescence: true,
     noiseCp: 0,
     topKRandomChance: 0,
@@ -356,8 +370,13 @@ export function computeBestMove(
     (a, b) => scoreMoveForOrdering(b) - scoreMoveForOrdering(a)
   );
 
-  // Instant mate-in-1 check so Club/Master never miss immediate mates
-  if (difficulty === "club" || difficulty === "master") {
+  // Instant mate-in-1 check so Intermediate+ never miss immediate mates
+  if (
+    difficulty === "intermediate" ||
+    difficulty === "club" ||
+    difficulty === "master" ||
+    difficulty === "grandmaster"
+  ) {
     for (const m of ordered) {
       chess.move(m);
       const isMate = chess.isCheckmate();

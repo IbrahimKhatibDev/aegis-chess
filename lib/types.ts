@@ -13,7 +13,13 @@ export type OnlineStatus =
   | "disconnected"
   | "error";
 
-export type AIDifficulty = "beginner" | "casual" | "club" | "master";
+export type AIDifficulty =
+  | "beginner"
+  | "casual"
+  | "intermediate"
+  | "club"
+  | "master"
+  | "grandmaster";
 
 export type SideChoice = "w" | "b" | "random";
 
@@ -83,22 +89,32 @@ export const DIFFICULTY_META: Record<
   beginner: {
     label: "Beginner",
     rating: "~800",
-    description: "Forgiving play, great for learning",
+    description: "Forgiving play with human-like mistakes",
   },
   casual: {
     label: "Casual",
-    rating: "~1250",
+    rating: "~1200",
     description: "Spots basic tactics with human inaccuracies",
+  },
+  intermediate: {
+    label: "Intermediate",
+    rating: "~1500",
+    description: "Solid openings and sharp 2-move tactics",
   },
   club: {
     label: "Club",
-    rating: "~1650",
-    description: "Solid positional play and sharp tactics",
+    rating: "~1800",
+    description: "Strong positional and tactical club play",
   },
   master: {
     label: "Master",
-    rating: "~2000+",
-    description: "Deep alpha-beta search with quiescence",
+    rating: "~2200",
+    description: "Master-level calculation and endgames",
+  },
+  grandmaster: {
+    label: "Grandmaster",
+    rating: "~2600+",
+    description: "Full-strength Stockfish NNUE engine",
   },
 };
 

@@ -45,7 +45,14 @@ interface NewGameModalProps {
   onClose: () => void;
 }
 
-const DIFFICULTIES: AIDifficulty[] = ["beginner", "casual", "club", "master"];
+const DIFFICULTIES: AIDifficulty[] = [
+  "beginner",
+  "casual",
+  "intermediate",
+  "club",
+  "master",
+  "grandmaster",
+];
 
 export function NewGameModal({
   theme,
@@ -146,7 +153,7 @@ export function NewGameModal({
               />
               <div className="text-xs font-bold leading-tight">vs AI</div>
               <div className="text-[10px]" style={{ color: theme.textMuted }}>
-                4 levels
+                6 levels
               </div>
             </button>
 
@@ -260,7 +267,7 @@ export function NewGameModal({
                 className="block text-[11px] font-semibold uppercase tracking-wider mb-1.5"
                 style={{ color: theme.textSecondary }}
               >
-                AI Difficulty
+                AI Difficulty · Stockfish NNUE
               </label>
               <div className="grid grid-cols-2 gap-1.5">
                 {DIFFICULTIES.map((lvl) => {
